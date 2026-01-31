@@ -1,0 +1,447 @@
+-- ============================================
+-- ESP PARA EXECUTORES - VERSÃO COMPLETA
+-- Compatível com: Synapse X, Script-Ware, KRNL, Fluxus
+-- ============================================
+
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- CONFIGURAÇÕES
+local ESP_ENABLED = false
+local ESP_COLOR = Color3.fromRGB(255, 0, 0)
+local ESP_TRANSPARENCY = 0.3
+local ESP_OUTLINE = true
+local SHOW_NAMES = true
+local SHOW_DISTANCE = true
+local SHOW_HEALTH = true
+local MAX_DISTANCE = 1000
+
+-- VARIÁVEIS
+local ESP_Folder = Instance.new("Folder", CoreGui)
+ESP_Folder.Name = "ESP_Folder"
+
+local Boxes = {}
+local Names = {}
+local Distances = {}
+local Healths = {}
+local Tracers = {}
+
+-- FUNÇÃO PARA CRIAR BOX ESP
+function CreateBox(player)
+    if Boxes[player] then return Boxes[player] end
+    
+    local box = Drawing.new("Square")
+    box.Visible = false
+    box.Color = ESP_COLOR
+    box.Thickness = 2
+    box.Filled = false
+    box.Transparency = 1
+    
+    local outline = Drawing.new("Square")
+    outline.Visible = false
+    outline.Color = Color3.new(0, 0, 0)
+    outline.Thickness = 3
+    outline.Filled = false
+    outline.Transparency = 1
+    
+    Boxes[player] = {box = box, outline = outline}
+    return Boxes[player]
+end
+
+-- FUNÇÃO PARA CRIAR NOME
+function CreateName(player)
+    if Names[player] then return Names[player] end
+    
+    local text = Drawing.new("Text")
+    text.Visible = false
+    text.Color = ESP_COLOR
+    text.Size = 16
+    text.Center = true
+    text.Outline = true
+    text.OutlineColor = Color3.new(0, 0, 0)
+    text.Font = 2
+    
+    Names[player] = text
+    return text
+end
+
+-- FUNÇÃO PARA CRIAR DISTÂNCIA
+function CreateDistance(player)
+    if Distances[player] then return Distances[player] end
+    
+    local text = Drawing.new("Text")
+    text.Visible = false
+    text.Color = Color3.fromRGB(255, 255, 100)
+    text.Size = 14
+    text.Center = true
+    text.Outline = true
+    text.OutlineColor = Color3.new(0, 0, 0)
+    text.Font = 2
+    
+    Distances[player] = text
+    return text
+end
+
+-- FUNÇÃO PARA CRIAR BARRA DE VIDA
+function CreateHealth(player)
+    if Healths[player] then return Healths[player] end
+    
+    local bar = Drawing.new("Square")
+    bar.Visible = false
+    bar.Color = Color3.fromRGB(0, 255, 0)
+    bar.Thickness = 1
+    bar.Filled = true
+    bar.Transparency = 1
+    
+    local barOutline = Drawing.new("Square")
+    barOutline.Visible = false
+    barOutline.Color = Color3.new(0, 0, 0)
+    barOutline.Thickness = 2
+    barOutline.Filled = false
+    barOutline.Transparency = 1
+    
+    Healths[player] = {bar = bar, outline = barOutline}
+    return Healths[player]
+end
+
+-- FUNÇÃO PARA CRIAR TRACER
+function CreateTracer(player)
+    if Tracers[player] then return Tracers[player] end
+    
+    local line = Drawing.new("Line")
+    line.Visible = false
+    line.Color = ESP_COLOR
+    line.Thickness = 1
+    line.Transparency = 1
+    
+    Tracers[player] = line
+    return line
+end
+
+-- FUNÇÃO PARA REMOVER ESP DE PLAYER
+function RemoveESP(player)
+    if Boxes[player] then
+        Boxes[player].box:Remove()
+        Boxes[player].outline:Remove()
+        Boxes[player] = nil
+    end
+    
+    if Names[player] then
+        Names[player]:Remove()
+        Names[player] = nil
+    end
+    
+    if Distances[player] then
+        Distances[player]:Remove()
+        Distances[player] = nil
+    end
+    
+    if Healths[player] then
+        Healths[player].bar:Remove()
+        Healths[player].outline:Remove()
+        Healths[player] = nil
+    end
+    
+    if Tracers[player] then
+        Tracers[player]:Remove()
+        Tracers[player] = nil
+    end
+end
+
+-- FUNÇÃO PARA ATUALIZAR ESP
+function UpdateESP()
+    if not ESP_ENABLED then return end
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local character = player.Character
+            local rootPart = character.HumanoidRootPart
+            local humanoid = character:FindFirstChild("Humanoid")
+            
+            -- Verificar visibilidade
+            local vector, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
+            local distance = (rootPart.Position - Camera.CFrame.Position).Magnitude
+            
+            if onScreen and distance <= MAX_DISTANCE then
+                -- Calcular tamanho da caixa
+                local scaleFactor = 1 / (vector.Z * math.tan(math.rad(Camera.FieldOfView * 0.5)) * 2) * 100
+                local width, height = 4 * scaleFactor, 6 * scaleFactor
+                
+                -- POSIÇÃO DA CAIXA
+                local boxPos = Vector2.new(vector.X, vector.Y)
+                
+                -- BOX ESP
+                local boxData = CreateBox(player)
+                boxData.box.Size = Vector2.new(width, height)
+                boxData.box.Position = boxPos - Vector2.new(width/2, height/2)
+                boxData.box.Visible = true
+                
+                if ESP_OUTLINE then
+                    boxData.outline.Size = Vector2.new(width, height)
+                    boxData.outline.Position = boxPos - Vector2.new(width/2, height/2)
+                    boxData.outline.Visible = true
+                end
+                
+                -- NOME DO PLAYER
+                if SHOW_NAMES then
+                    local nameText = CreateName(player)
+                    nameText.Text = player.Name
+                    nameText.Position = Vector2.new(boxPos.X, boxPos.Y - height/2 - 20)
+                    nameText.Visible = true
+                end
+                
+                -- DISTÂNCIA
+                if SHOW_DISTANCE then
+                    local distText = CreateDistance(player)
+                    distText.Text = string.format("[%.0f studs]", distance)
+                    distText.Position = Vector2.new(boxPos.X, boxPos.Y + height/2 + 5)
+                    distText.Visible = true
+                end
+                
+                -- BARRA DE VIDA
+                if SHOW_HEALTH and humanoid then
+                    local healthData = CreateHealth(player)
+                    local healthPercent = humanoid.Health / humanoid.MaxHealth
+                    
+                    local barWidth = width
+                    local barHeight = 4
+                    local barY = boxPos.Y - height/2 - 10
+                    
+                    -- Barra de fundo (vida perdida)
+                    healthData.outline.Size = Vector2.new(barWidth, barHeight)
+                    healthData.outline.Position = Vector2.new(boxPos.X - barWidth/2, barY)
+                    healthData.outline.Visible = true
+                    
+                    -- Barra de vida atual
+                    local currentWidth = barWidth * healthPercent
+                    healthData.bar.Size = Vector2.new(currentWidth, barHeight - 2)
+                    healthData.bar.Position = Vector2.new(boxPos.X - barWidth/2 + 1, barY + 1)
+                    healthData.bar.Color = Color3.fromRGB(
+                        math.floor(255 * (1 - healthPercent)),
+                        math.floor(255 * healthPercent),
+                        0
+                    )
+                    healthData.bar.Visible = true
+                end
+                
+                -- TRACER (LINHA DO PÉ ATÉ O PLAYER)
+                local tracer = CreateTracer(player)
+                tracer.From = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y)
+                tracer.To = Vector2.new(boxPos.X, boxPos.Y + height/2)
+                tracer.Visible = true
+                
+            else
+                -- Se não estiver na tela, esconder
+                RemoveESP(player)
+            end
+        else
+            RemoveESP(player)
+        end
+    end
+end
+
+-- FUNÇÃO PARA ATIVAR/DESATIVAR ESP
+function ToggleESP()
+    ESP_ENABLED = not ESP_ENABLED
+    
+    if not ESP_ENABLED then
+        -- Limpar tudo
+        for player in pairs(Boxes) do
+            RemoveESP(player)
+        end
+    end
+    
+    return ESP_ENABLED
+end
+
+-- CONFIGURAÇÃO DO PAINEL (GUI)
+local ScreenGui = Instance.new("ScreenGui", CoreGui)
+ScreenGui.Name = "ESP_GUI"
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 300, 0, 350)
+MainFrame.Position = UDim2.new(0, 10, 0, 10)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+MainFrame.BackgroundTransparency = 0.1
+
+local UICorner = Instance.new("UICorner", MainFrame)
+UICorner.CornerRadius = UDim.new(0, 8)
+
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Text = "🚀 ESP PANEL - EXECUTOR"
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+
+-- BOTÃO TOGGLE ESP
+local ToggleBtn = Instance.new("TextButton", MainFrame)
+ToggleBtn.Text = "ESP: OFF"
+ToggleBtn.Size = UDim2.new(0.8, 0, 0, 40)
+ToggleBtn.Position = UDim2.new(0.1, 0, 0.15, 0)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+ToggleBtn.TextColor3 = Color3.new(1, 1, 1)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 16
+
+-- OPÇÕES DO ESP
+local Options = {
+    {name = "Show Names", key = "SHOW_NAMES", default = true},
+    {name = "Show Distance", key = "SHOW_DISTANCE", default = true},
+    {name = "Show Health", key = "SHOW_HEALTH", default = true},
+    {name = "Show Outline", key = "ESP_OUTLINE", default = true},
+    {name = "Show Tracers", key = "TRACERS_ENABLED", default = true}
+}
+
+local yOffset = 0.3
+for i, option in ipairs(Options) do
+    local checkbox = Instance.new("TextButton", MainFrame)
+    checkbox.Text = option.name .. ": " .. (option.default and "ON" or "OFF")
+    checkbox.Size = UDim2.new(0.8, 0, 0, 30)
+    checkbox.Position = UDim2.new(0.1, 0, yOffset, 0)
+    checkbox.BackgroundColor3 = option.default and Color3.fromRGB(60, 180, 60) or Color3.fromRGB(100, 100, 100)
+    checkbox.TextColor3 = Color3.new(1, 1, 1)
+    checkbox.Font = Enum.Font.Gotham
+    checkbox.TextSize = 14
+    
+    checkbox.MouseButton1Click:Connect(function()
+        _G[option.key] = not _G[option.key]
+        checkbox.Text = option.name .. ": " .. (_G[option.key] and "ON" or "OFF")
+        checkbox.BackgroundColor3 = _G[option.key] and Color3.fromRGB(60, 180, 60) or Color3.fromRGB(100, 100, 100)
+    end)
+    
+    _G[option.key] = option.default
+    yOffset = yOffset + 0.08
+end
+
+-- SLIDER DE DISTÂNCIA
+local DistanceSlider = Instance.new("Frame", MainFrame)
+DistanceSlider.Size = UDim2.new(0.8, 0, 0, 30)
+DistanceSlider.Position = UDim2.new(0.1, 0, 0.75, 0)
+DistanceSlider.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+
+local SliderFill = Instance.new("Frame", DistanceSlider)
+SliderFill.Size = UDim2.new(0.5, 0, 1, 0)
+SliderFill.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+
+local SliderText = Instance.new("TextLabel", MainFrame)
+SliderText.Text = "Max Distance: " .. MAX_DISTANCE
+SliderText.Size = UDim2.new(0.8, 0, 0, 20)
+SliderText.Position = UDim2.new(0.1, 0, 0.7, 0)
+SliderText.BackgroundTransparency = 1
+SliderText.TextColor3 = Color3.new(1, 1, 1)
+SliderText.Font = Enum.Font.Gotham
+SliderText.TextSize = 14
+
+-- BOTÃO DE FECHAR
+local CloseBtn = Instance.new("TextButton", MainFrame)
+CloseBtn.Text = "X"
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+CloseBtn.TextColor3 = Color3.new(1, 1, 1)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 16
+
+-- FUNÇÕES DOS BOTÕES
+ToggleBtn.MouseButton1Click:Connect(function()
+    local status = ToggleESP()
+    ToggleBtn.Text = "ESP: " .. (status and "ON" or "OFF")
+    ToggleBtn.BackgroundColor3 = status and Color3.fromRGB(60, 180, 60) or Color3.fromRGB(255, 60, 60)
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+    ESP_Folder:Destroy()
+    
+    -- Limpar todos os drawings
+    for player in pairs(Boxes) do
+        RemoveESP(player)
+    end
+    
+    getfenv().ESP_LOADED = false
+end)
+
+-- TECLA DE ATALHO (F2)
+local UserInputService = game:GetService("UserInputService")
+UserInputService.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.F2 then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+-- LOOP PRINCIPAL DO ESP
+task.spawn(function()
+    while task.wait(0.03) do -- ~30 FPS
+        if ESP_ENABLED then
+            -- Atualizar configurações
+            SHOW_NAMES = _G.SHOW_NAMES
+            SHOW_DISTANCE = _G.SHOW_DISTANCE
+            SHOW_HEALTH = _G.SHOW_HEALTH
+            ESP_OUTLINE = _G.ESP_OUTLINE
+            
+            UpdateESP()
+        end
+    end
+end)
+
+-- ATUALIZAR QUANDO PLAYER ENTRA/SAI
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function(character)
+        wait(1) -- Esperar carregar
+    end)
+    
+    player.CharacterRemoving:Connect(function()
+        RemoveESP(player)
+    end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    RemoveESP(player)
+end)
+
+-- NOTIFICAÇÃO DE CARREGAMENTO
+local Notification = Instance.new("ScreenGui", CoreGui)
+local NotifyFrame = Instance.new("Frame", Notification)
+NotifyFrame.Size = UDim2.new(0, 300, 0, 60)
+NotifyFrame.Position = UDim2.new(0.5, -150, 0, 10)
+NotifyFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+
+local NotifyText = Instance.new("TextLabel", NotifyFrame)
+NotifyText.Text = "✅ ESP CARREGADO!\nF2: Abrir/Fechar Painel"
+NotifyText.Size = UDim2.new(1, 0, 1, 0)
+NotifyText.TextColor3 = Color3.new(0, 1, 0)
+NotifyText.Font = Enum.Font.GothamBold
+NotifyText.TextSize = 16
+
+task.wait(3)
+Notification:Destroy()
+
+print([[
+=====================================
+ESP SCRIPT CARREGADO COM SUCESSO!
+Comandos:
+- F2: Abrir/Fechar Painel
+- Clique no botão ESP: ON/OFF
+=====================================
+]])
+
+getfenv().ESP_LOADED = true
+return {
+    ToggleESP = ToggleESP,
+    SetColor = function(color) ESP_COLOR = color end,
+    GetStatus = function() return ESP_ENABLED end
+}
